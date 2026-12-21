@@ -1,0 +1,58 @@
+{
+  "batch_id": "6f1c0a52-3d0e-4c57-9a63-0b8f1d2e7a44",
+  "dropped": {
+    "errors": 0
+  },
+  "errors": [
+    {
+      "kind": "request",
+      "class": "runtime.Error",
+      "message": "runtime error: invalid memory address or nil pointer dereference",
+      "at": "2026-12-19T10:15:00Z",
+      "count": 2,
+      "frames": [
+        {
+          "path": "handlers/orders.go",
+          "line": 42,
+          "fn": "handlers.(*Server).showOrder",
+          "in_app": true
+        },
+        {
+          "path": "gem:std",
+          "line": 2322,
+          "fn": "http.HandlerFunc.ServeHTTP",
+          "in_app": false
+        }
+      ],
+      "context": {
+        "method": "GET",
+        "request_id": "req-8f2c",
+        "route": "/orders/{id}",
+        "status": 500,
+        "user_agent_class": "browser"
+      }
+    },
+    {
+      "kind": "job",
+      "class": "*fs.PathError",
+      "message": "open /srv/data: no such file or directory",
+      "at": "2026-12-19T10:15:01Z",
+      "frames": [
+        {
+          "path": "jobs/sync.go",
+          "line": 17,
+          "fn": "jobs.Sync",
+          "in_app": true
+        }
+      ]
+    }
+  ],
+  "hostname": "web-0123456789ab",
+  "reporter": {
+    "name": "upstate-go",
+    "version": "0.1.0"
+  },
+  "role": "web",
+  "schema": 1,
+  "version": "abc1234"
+}
