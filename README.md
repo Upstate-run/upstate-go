@@ -9,7 +9,7 @@ It is the Go counterpart of [`upstate-rails`](https://github.com/Upstate-run/ups
 ## Install
 
 ```sh
-go get github.com/Upstate-run/upstate-go@v0.1.0
+go get github.com/Upstate-run/upstate-go@v0.1.1
 ```
 
 ```go
@@ -50,6 +50,10 @@ To answer `500 Internal Server Error` instead of re-panicking:
 ```go
 upstate.Configure(upstate.Options{RecoverWith500: true})
 ```
+
+## Frameworks with their own router
+
+A framework that does not record a net/http pattern, such as Laravel Go, reports from its error handler with `upstate.NotifyRequest` (handled errors) and `upstate.NotifyRecovered` (recovered panics), each taking an `upstate.RequestInfo` with the route template, method and request id.
 
 ## What is sent
 

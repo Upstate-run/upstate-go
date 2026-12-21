@@ -1,3 +1,7 @@
+# 0.1.1
+
+- Frameworks that route requests themselves (Laravel Go, for one) can report with their own route and request id: `upstate.NotifyRequest` for handled errors and `upstate.NotifyRecovered` for recovered panics, each taking an `upstate.RequestInfo` (with an optional `Status`, 500 by default). With no request fields set they report a job error. A panic reported after its recovery has returned is sent without a stack trace instead of the reporter's own, so it groups by class and message.
+
 # 0.1.0
 
 - First release: Go apps get Signals errors. `upstate.Middleware` reports panics with a stack trace, `upstate.Notify` and `upstate.NotifyContext` report handled errors, and `upstate.Flush` sends what is queued at shutdown.

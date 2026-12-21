@@ -62,11 +62,18 @@ func (m moduleInfo) frames(pcs []uintptr, fromPanic bool) []frame {
 		}
 	}
 	if fromPanic {
+		// Without runtime.gopanic the stack is not a panic's (a framework recovered it earlier
+		// and reports later), so it says nothing about the cause: send no frames.
+		found := false
 		for i, f := range all {
 			if f.Function == "runtime.gopanic" {
 				all = all[i+1:]
+				found = true
 				break
 			}
+		}
+		if !found {
+			all = nil
 		}
 		for len(all) > 0 && strings.HasPrefix(all[0].Function, "runtime.") {
 			all = all[1:]
