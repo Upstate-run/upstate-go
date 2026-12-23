@@ -1,6 +1,7 @@
 package upstate
 
 import (
+	"context"
 	"errors"
 	"testing"
 	"time"
@@ -39,7 +40,8 @@ func TestAutoModeReportsOnlyWhileUpstateSaysOn(t *testing.T) {
 	f.settings = `{"errors":"off","check_after":60}`
 	c := configure(t, f, func(o *Options) { o.Errors = ErrorsAuto; o.settingsFirst = 5 * time.Millisecond })
 
-	// Starts off: nothing is captured before the first answer, and an off answer keeps it off.
+	// Starts off: nothing is queued before the first answer (it is only held), and an off
+	// answer throws it away.
 	Notify(errors.New("before"), nil)
 	if c.queued() != 0 {
 		t.Fatal("captured before Upstate said on")
@@ -57,7 +59,7 @@ func TestAutoModeReportsOnlyWhileUpstateSaysOn(t *testing.T) {
 	f.mu.Lock()
 	f.settings = `{"errors":"details","check_after":60}`
 	f.mu.Unlock()
-	mode, _, outcome := c.fetchSettings()
+	mode, _, outcome := c.fetchSettings(context.Background())
 	if outcome != settingsOK {
 		t.Fatal("settings fetch failed")
 	}

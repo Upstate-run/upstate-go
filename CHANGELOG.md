@@ -1,3 +1,8 @@
+# 0.1.2
+
+- Errors from the first seconds after start are no longer lost. A small number are held in memory until Upstate answers whether error reporting is on, then sent, or thrown away if it is off or unknown after 30 seconds. `upstate.Flush` asks for the answer itself when errors are still held.
+- `upstate.Flush` now returns an error when Upstate rejects a report while it runs, also when the background sender was the one sending it.
+
 # 0.1.1
 
 - Frameworks that route requests themselves (Laravel Go, for one) can report with their own route and request id: `upstate.NotifyRequest` for handled errors and `upstate.NotifyRecovered` for recovered panics, each taking an `upstate.RequestInfo` (with an optional `Status`, 500 by default). With no request fields set they report a job error. A panic reported after its recovery has returned is sent without a stack trace instead of the reporter's own, so it groups by class and message.

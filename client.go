@@ -69,6 +69,7 @@ type Options struct {
 	flushEvery    time.Duration
 	settingsFirst time.Duration
 	retryBase     time.Duration
+	holdFor       time.Duration
 }
 
 type settingsMode int32
@@ -91,6 +92,7 @@ type client struct {
 	settingsFirst                  time.Duration
 
 	mode    atomic.Int32 // settingsMode, from Upstate's answer
+	known   atomic.Bool  // Upstate has answered (on, off or refused); written under mu
 	stopped atomic.Bool  // a 401 or an unsupported schema: silent until restart
 
 	mu        sync.Mutex // guards the queue
@@ -100,6 +102,18 @@ type client struct {
 	window    int64 // unix minute of the per-minute cap
 	perMinute int
 	inWin     int
+
+	// The last send Upstate rejected for good, and how many there were: a Flush reports one
+	// that the background sender met while it ran. Guarded by mu.
+	rejections int
+	rejection  error
+
+	// Errors from before the first answer (ErrorsAuto), guarded by mu. See hold.go.
+	held      []*errItem
+	heldBytes int
+	heldDrops int
+	holdFor   time.Duration
+	holdUntil time.Time
 
 	kick chan struct{}
 	sem  chan struct{} // one request in flight
@@ -147,6 +161,7 @@ func newClient(o Options) *client {
 		flushEvery:    orDuration(o.flushEvery, 10*time.Second),
 		settingsFirst: orDuration(o.settingsFirst, defaultSettingsFirst),
 		retryBase:     orDuration(o.retryBase, 10*time.Second),
+		holdFor:       orDuration(o.holdFor, defaultHoldFor),
 		keys:          map[coalesceKey]*errItem{},
 		perMinute:     maxPerMinute,
 		kick:          make(chan struct{}, 1),
@@ -206,6 +221,7 @@ func (c *client) enabled() bool {
 }
 
 func (c *client) start() {
+	c.holdUntil = time.Now().Add(c.holdFor)
 	c.wg.Add(1)
 	go c.sendLoop()
 	if c.errorsMode == ErrorsAuto {

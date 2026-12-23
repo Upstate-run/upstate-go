@@ -45,7 +45,7 @@ func NotifyRequest(err error, info RequestInfo) {
 		return
 	}
 	c := current()
-	if !c.enabled() {
+	if !c.capturing() {
 		return
 	}
 	var pcs [64]uintptr
@@ -68,7 +68,7 @@ func NotifyRecovered(value any, info RequestInfo) {
 		return
 	}
 	c := current()
-	if !c.enabled() {
+	if !c.capturing() {
 		return
 	}
 	var pcs [64]uintptr

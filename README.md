@@ -9,7 +9,7 @@ It is the Go counterpart of [`upstate-rails`](https://github.com/Upstate-run/ups
 ## Install
 
 ```sh
-go get github.com/Upstate-run/upstate-go@v0.1.1
+go get github.com/Upstate-run/upstate-go@v0.1.2
 ```
 
 ```go
@@ -66,6 +66,8 @@ Never request bodies, headers, cookies, query strings, parameter values or local
 ## It stays out of the way
 
 Reporting never blocks a request and never raises. Errors are queued, repeated errors are counted instead of queued again, and a background sender delivers them in batches. If Upstate is slow or unreachable the oldest queued errors are dropped.
+
+Just after start the package does not yet know whether error reporting is on. It holds up to 20 errors (64 KB) in memory, with secrets already masked, and sends them when Upstate says it is on. They are thrown away if it says off, or if there is no answer within 30 seconds. A process that exits during that time loses them unless it calls `upstate.Flush`, which asks for the answer and sends what it may. A panic that `Middleware` does not see, such as one during start-up or in your own goroutine, is not reported.
 
 ## Settings
 

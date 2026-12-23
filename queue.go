@@ -75,6 +75,11 @@ func (c *client) enqueue(it *errItem, epoch int64) {
 		c.mu.Unlock()
 		return // reporting went off while this was captured
 	}
+	if c.errorsMode == ErrorsAuto && !c.known.Load() {
+		c.holdLocked(it) // nothing is sent until Upstate says on
+		c.mu.Unlock()
+		return
+	}
 	key := keyOf(it)
 	if waiting, ok := c.keys[key]; ok {
 		waiting.Count = min(waiting.Count+1, maxCount)
@@ -114,6 +119,7 @@ func (c *client) enqueue(it *errItem, epoch int64) {
 func (c *client) discard() {
 	c.mu.Lock()
 	c.queue, c.keys, c.drops = nil, map[coalesceKey]*errItem{}, 0
+	c.held, c.heldBytes, c.heldDrops = nil, 0, 0
 	c.mu.Unlock()
 }
 

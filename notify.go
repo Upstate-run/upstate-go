@@ -21,7 +21,7 @@ func Notify(err error, r *http.Request) {
 		return
 	}
 	c := current()
-	if !c.enabled() {
+	if !c.capturing() {
 		return
 	}
 	var pcs [64]uintptr
@@ -38,7 +38,7 @@ func NotifyContext(ctx context.Context, err error) {
 		return
 	}
 	c := current()
-	if !c.enabled() {
+	if !c.capturing() {
 		return
 	}
 	var pcs [64]uintptr
@@ -53,7 +53,9 @@ func NotifyContext(ctx context.Context, err error) {
 }
 
 // Flush sends what is queued and waits for it, up to ctx's deadline. Call it when the
-// process shuts down. It returns an error when the reports could not be delivered.
+// process shuts down. It returns an error when the reports could not be delivered. Just after
+// start, when errors are still held because Upstate has not said whether error reporting is
+// on, it asks first.
 func Flush(ctx context.Context) error {
 	return current().flush(ctx)
 }
@@ -62,7 +64,7 @@ func Flush(ctx context.Context) error {
 func (c *client) reportError(value any, pcs []uintptr, v *requestView, respID string, status int, panicked bool) {
 	defer func() { _ = recover() }()
 	epoch := c.epoch.Load() // an opt-out while the item is built makes enqueue drop it
-	if !c.enabled() {
+	if !c.capturing() {
 		return
 	}
 	class, message := describe(value, panicked)

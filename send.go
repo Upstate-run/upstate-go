@@ -75,10 +75,15 @@ func (c *client) sendLoop() {
 	defer c.wg.Done()
 	ticker := time.NewTicker(c.flushEvery)
 	defer ticker.Stop()
+	expiry := time.NewTimer(c.holdFor)
+	defer expiry.Stop()
 	for {
 		select {
 		case <-c.done:
 			return
+		case <-expiry.C:
+			c.expireHeld()
+			continue
 		case <-ticker.C:
 		case <-c.kick:
 		}
@@ -104,9 +109,15 @@ func (e *lostError) Error() string { return e.msg }
 
 // flush sends everything queued, waiting for a request already in flight first. It honours a
 // backoff Upstate asked for: it waits for it when ctx allows, else it returns an error. It
-// returns an error when reports were rejected and dropped, after sending the rest.
+// returns an error when reports were rejected and dropped during the call, by it or by the
+// background sender, after sending the rest.
 func (c *client) flush(ctx context.Context) error {
-	var lost error
+	// Rejections from here on are this call's to report, whoever sends: the background
+	// sender may hold the batch already, or take it first.
+	before, _ := c.lastRejection()
+	if err := c.settle(ctx); err != nil {
+		return err
+	}
 	for {
 		if wait := time.Until(time.Unix(0, c.notBefore.Load())); wait > 0 && c.hasWork() {
 			if deadline, ok := ctx.Deadline(); !ok || time.Now().Add(wait).After(deadline) {
@@ -122,19 +133,24 @@ func (c *client) flush(ctx context.Context) error {
 		if errors.Is(err, errBackoff) {
 			continue // a backoff began while waiting for the sender: wait it out, or say so
 		}
-		if err != nil {
-			var l *lostError
-			if !errors.As(err, &l) {
-				return err
-			}
-			if lost == nil {
-				lost = err
-			}
+		var l *lostError
+		if err != nil && !errors.As(err, &l) {
+			return err
 		}
 		if !more {
-			return lost
+			// sendOnce waited for any send in flight, so its result is recorded.
+			if after, rejection := c.lastRejection(); after != before {
+				return rejection
+			}
+			return nil
 		}
 	}
+}
+
+func (c *client) lastRejection() (int, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.rejections, c.rejection
 }
 
 // hasWork says whether anything is queued or held.
@@ -194,7 +210,14 @@ func (c *client) sendOnce(ctx context.Context) (more bool, err error) {
 		// Reporting went off while the request was in flight: never hold it for a retry.
 		return c.queued() > 0 || len(c.pending) > 0, nil
 	}
-	return c.apply(b, res)
+	more, err = c.apply(b, res)
+	var l *lostError
+	if errors.As(err, &l) {
+		c.mu.Lock()
+		c.rejections, c.rejection = c.rejections+1, err // before the next sender's turn
+		c.mu.Unlock()
+	}
+	return more, err
 }
 
 func (c *client) nextBatch() *batch {

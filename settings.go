@@ -33,7 +33,7 @@ func (c *client) settingsLoop() {
 			return
 		case <-time.After(wait):
 		}
-		mode, after, outcome := c.fetchSettings()
+		mode, after, outcome := c.fetchSettings(context.Background())
 		switch outcome {
 		case settingsOK:
 			failures = 0
@@ -59,8 +59,8 @@ const (
 	settingsFailed
 )
 
-func (c *client) fetchSettings() (settingsMode, time.Duration, settingsOutcome) {
-	ctx, cancel := context.WithTimeout(context.Background(), requestTimeout)
+func (c *client) fetchSettings(ctx context.Context) (settingsMode, time.Duration, settingsOutcome) {
+	ctx, cancel := context.WithTimeout(ctx, requestTimeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.settingsURL, nil)
 	if err != nil {
@@ -108,13 +108,17 @@ func classifySettings(status int, body []byte) (settingsMode, time.Duration, set
 	return modeOff, 0, settingsFailed
 }
 
-// setMode records Upstate's answer. Going off discards what was queued.
+// setMode records Upstate's answer. Going off discards what was queued or held; on releases
+// what was held since start.
 func (c *client) setMode(mode settingsMode) {
 	c.mode.Store(int32(mode))
 	if mode == modeOff {
+		c.known.Store(true)
 		c.epoch.Add(1) // held (retry) batches of before are dropped, even if sent later
 		c.discard()
+		return
 	}
+	c.release()
 }
 
 func jitter(d time.Duration) time.Duration {
