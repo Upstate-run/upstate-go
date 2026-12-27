@@ -9,7 +9,7 @@ It is the Go counterpart of [`upstate-rails`](https://github.com/Upstate-run/ups
 ## Install
 
 ```sh
-go get github.com/Upstate-run/upstate-go@v0.1.2
+go get github.com/Upstate-run/upstate-go@v0.1.3
 ```
 
 ```go

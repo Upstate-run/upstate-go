@@ -20,6 +20,7 @@ type fakeUpstate struct {
 	reports  []map[string]any
 	headers  []http.Header
 	asked    []http.Header // settings requests
+	queries  []string      // and their query strings
 	status   func(n int) int
 	settings string
 }
@@ -32,6 +33,7 @@ func newFake(t *testing.T) *fakeUpstate {
 		defer f.mu.Unlock()
 		if r.URL.Path == "/ingest/v1/app-reports/settings" {
 			f.asked = append(f.asked, r.Header.Clone())
+			f.queries = append(f.queries, r.URL.RawQuery)
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = io.WriteString(w, f.settings)
 			return

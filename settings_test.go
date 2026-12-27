@@ -130,3 +130,28 @@ func TestEnvironmentSwitchAndDefaults(t *testing.T) {
 		t.Fatal("revision default")
 	}
 }
+
+func TestForcedOnAsksSettingsAndIgnoresTheAnswer(t *testing.T) {
+	f := newFake(t)
+	f.settings = `{"errors":"off","check_after":60}`
+	c := configure(t, f, func(o *Options) { o.Role = "worker"; o.settingsFirst = 100 * time.Millisecond })
+	Notify(errors.New("queued before the answer"), nil)
+	waitFor(t, "the first settings check", func() bool {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		return len(f.asked) > 0
+	})
+	c.close() // joins the settings loop, so the answer has been dealt with
+	f.mu.Lock()
+	query := f.queries[0]
+	f.mu.Unlock()
+	if query != "process=worker" {
+		t.Fatalf("query = %q", query)
+	}
+	if kept := c.queued() + len(f.errorsOf()); kept != 1 {
+		t.Fatalf("an off answer in forced-on mode kept %d of 1 queued errors", kept)
+	}
+	if !c.enabled() || !c.capturing() {
+		t.Fatal("forced on stays on whatever the answer says")
+	}
+}

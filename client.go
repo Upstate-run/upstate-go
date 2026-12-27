@@ -25,7 +25,8 @@ const (
 	// only while it is. It is the default (unless UPSTATE_ERRORS is set).
 	ErrorsAuto ErrorsMode = iota
 	// ErrorsOn reports regardless of the setting (the server still accepts reports only
-	// while the environment's Error reporting setting is on).
+	// while the environment's Error reporting setting is on). Upstate is still asked, which
+	// names this process.
 	ErrorsOn
 	// ErrorsOff never captures, queues or sends, and never asks Upstate.
 	ErrorsOff
@@ -222,12 +223,9 @@ func (c *client) enabled() bool {
 
 func (c *client) start() {
 	c.holdUntil = time.Now().Add(c.holdFor)
-	c.wg.Add(1)
+	c.wg.Add(2)
 	go c.sendLoop()
-	if c.errorsMode == ErrorsAuto {
-		c.wg.Add(1)
-		go c.settingsLoop()
-	}
+	go c.settingsLoop()
 }
 
 func (c *client) close() {

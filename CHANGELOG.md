@@ -1,3 +1,7 @@
+# 0.1.3
+
+- Upstate is told which process is reporting (`Role`, default `web`), so an app without containers counts one component for each process.
+
 # 0.1.2
 
 - Errors from the first seconds after start are no longer lost. A small number are held in memory until Upstate answers whether error reporting is on, then sent, or thrown away if it is off or unknown after 30 seconds. `upstate.Flush` asks for the answer itself when errors are still held.

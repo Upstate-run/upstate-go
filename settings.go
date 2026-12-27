@@ -6,6 +6,7 @@ import (
 	"io"
 	"math/rand/v2"
 	"net/http"
+	"net/url"
 	"time"
 )
 
@@ -22,6 +23,7 @@ const (
 // off, asks shortly after start (never blocking a request), then every check_after seconds
 // plus or minus 10%. A failed check keeps the last answer and retries after 60 seconds,
 // doubling up to check_after; 401, 403 and 404 leave it off and ask again after 15 minutes.
+// With ErrorsOn it asks too, to name the process, and the answer changes nothing.
 func (c *client) settingsLoop() {
 	defer c.wg.Done()
 	wait := c.settingsFirst
@@ -34,15 +36,19 @@ func (c *client) settingsLoop() {
 		case <-time.After(wait):
 		}
 		mode, after, outcome := c.fetchSettings(context.Background())
+		apply := c.setMode
+		if c.errorsMode != ErrorsAuto {
+			apply = func(settingsMode) {} // forced on: the answer changes nothing
+		}
 		switch outcome {
 		case settingsOK:
 			failures = 0
 			checkAfter = after
-			c.setMode(mode)
+			apply(mode)
 			wait = jitter(checkAfter)
 		case settingsRejected:
 			failures = 0
-			c.setMode(modeOff)
+			apply(modeOff)
 			wait = rejectedWait
 		default:
 			failures++
@@ -62,7 +68,7 @@ const (
 func (c *client) fetchSettings(ctx context.Context) (settingsMode, time.Duration, settingsOutcome) {
 	ctx, cancel := context.WithTimeout(ctx, requestTimeout)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.settingsURL, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.settingsURL+"?process="+url.QueryEscape(c.role), nil)
 	if err != nil {
 		return modeOff, 0, settingsFailed
 	}
