@@ -22,6 +22,7 @@ import (
 func Middleware(next http.Handler) http.Handler {
 	current() // start the settings check now, not at the first request
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		markServed()
 		c := current()
 		if !c.possible() || (!c.recover500 && !c.capturing()) {
 			next.ServeHTTP(w, r)

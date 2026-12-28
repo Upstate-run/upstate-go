@@ -48,9 +48,10 @@
     }
   ],
   "hostname": "web-0123456789ab",
+  "process": null,
   "reporter": {
     "name": "upstate-go",
-    "version": "0.1.3"
+    "version": "0.1.4"
   },
   "role": "web",
   "schema": 1,

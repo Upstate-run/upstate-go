@@ -69,6 +69,7 @@ type Options struct {
 	// Timing, shortened by tests.
 	flushEvery    time.Duration
 	settingsFirst time.Duration
+	identityAfter time.Duration
 	retryBase     time.Duration
 	holdFor       time.Duration
 }
@@ -91,6 +92,8 @@ type client struct {
 	http                           *http.Client
 	flushEvery, retryBase          time.Duration
 	settingsFirst                  time.Duration
+	identityAfter                  time.Duration
+	roleSet                        bool // Options.Role was given
 
 	mode    atomic.Int32 // settingsMode, from Upstate's answer
 	known   atomic.Bool  // Upstate has answered (on, off or refused); written under mu
@@ -161,6 +164,7 @@ func newClient(o Options) *client {
 		http:          o.HTTPClient,
 		flushEvery:    orDuration(o.flushEvery, 10*time.Second),
 		settingsFirst: orDuration(o.settingsFirst, defaultSettingsFirst),
+		identityAfter: orDuration(o.identityAfter, identityAfter),
 		retryBase:     orDuration(o.retryBase, 10*time.Second),
 		holdFor:       orDuration(o.holdFor, defaultHoldFor),
 		keys:          map[coalesceKey]*errItem{},
@@ -179,6 +183,7 @@ func newClient(o Options) *client {
 	c.revision = revision(o.Revision)
 	c.hostname = hostname(o.Hostname)
 	c.role = firstNonEmpty(keepPrintable(strings.TrimSpace(o.Role), 40), "web")
+	c.roleSet = strings.TrimSpace(o.Role) != ""
 	if c.errorsMode == ErrorsAuto {
 		c.errorsMode = envMode(os.Getenv("UPSTATE_ERRORS"))
 	}

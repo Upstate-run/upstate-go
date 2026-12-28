@@ -42,7 +42,14 @@ func newBatchID() string {
 }
 
 func (c *client) payload(b *batch) map[string]any {
+	// `process` is what Upstate counts as part of the app, by the same rule as the settings
+	// check; null means this process does not count. `role` only attributes the errors.
+	var process any
+	if name := c.countedProcess(); name != "" {
+		process = name
+	}
 	return map[string]any{
+		"process":  process,
 		"schema":   1,
 		"reporter": map[string]string{"name": "upstate-go", "version": Version},
 		"hostname": c.hostname,

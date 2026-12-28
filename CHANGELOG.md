@@ -1,3 +1,8 @@
+# 0.1.4
+
+- Each process now tells Upstate its type, your app version and when it started, with the settings check it already makes, so Upstate can confirm a deploy even while a process is idle. Set `Options.Role` to name your workers.
+- A process is named to Upstate only once it has run for a minute, so a short command no longer counts as part of your app.
+
 # 0.1.3
 
 - Upstate is told which process is reporting (`Role`, default `web`), so an app without containers counts one component for each process.

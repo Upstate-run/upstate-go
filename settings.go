@@ -28,12 +28,21 @@ func (c *client) settingsLoop() {
 	defer c.wg.Done()
 	wait := c.settingsFirst
 	failures := 0
+	// When a process too young to name itself checks again. Fixed before the first request
+	// and kept until a check starts with the process old enough.
+	var earlyAt time.Time
+	if again := c.earlyCheck(); again > 0 {
+		earlyAt = time.Now().Add(again)
+	}
 	checkAfter := time.Duration(defaultCheckAfter) * time.Second
 	for {
 		select {
 		case <-c.done:
 			return
 		case <-time.After(wait):
+		}
+		if time.Since(processStart) >= c.identityAfter {
+			earlyAt = time.Time{} // this check can name the process
 		}
 		mode, after, outcome := c.fetchSettings(context.Background())
 		apply := c.setMode
@@ -46,6 +55,9 @@ func (c *client) settingsLoop() {
 			checkAfter = after
 			apply(mode)
 			wait = jitter(checkAfter)
+			if !earlyAt.IsZero() {
+				wait = min(wait, max(time.Until(earlyAt), 0))
+			}
 		case settingsRejected:
 			failures = 0
 			apply(modeOff)
@@ -68,13 +80,18 @@ const (
 func (c *client) fetchSettings(ctx context.Context) (settingsMode, time.Duration, settingsOutcome) {
 	ctx, cancel := context.WithTimeout(ctx, requestTimeout)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.settingsURL+"?process="+url.QueryEscape(c.role), nil)
+	target := c.settingsURL
+	if process := c.countedProcess(); process != "" {
+		target += "?process=" + url.QueryEscape(process)
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
 	if err != nil {
 		return modeOff, 0, settingsFailed
 	}
 	req.Header.Set("Authorization", "Bearer "+c.token)
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("User-Agent", "upstate-go/"+Version)
+	c.nameRun(req.Header)
 	resp, err := c.http.Do(req)
 	if err != nil {
 		return modeOff, 0, settingsFailed

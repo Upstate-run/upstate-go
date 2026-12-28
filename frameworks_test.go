@@ -79,3 +79,26 @@ func TestNotifyRequestAndRecovered(t *testing.T) {
 type errString string
 
 func (e errString) Error() string { return string(e) }
+
+// An app that reports through the hooks, without Middleware, is a web process once a hook
+// names a request; one that only reports jobs or commands is not.
+func TestAHookThatNamesARequestMakesAWebProcess(t *testing.T) {
+	served := servedRequest.Load()
+	t.Cleanup(func() { servedRequest.Store(served) })
+	configure(t, newFake(t))
+
+	for name, hook := range map[string]func(RequestInfo){
+		"NotifyRequest":   func(i RequestInfo) { NotifyRequest(errString("failed"), i) },
+		"NotifyRecovered": func(i RequestInfo) { NotifyRecovered("failed", i) },
+	} {
+		servedRequest.Store(false)
+		hook(RequestInfo{NoStack: true})
+		if servedRequest.Load() {
+			t.Errorf("%s without a request marked a web process", name)
+		}
+		hook(RequestInfo{Method: "GET", Route: "/orders/{id}"})
+		if !servedRequest.Load() {
+			t.Errorf("%s with a request did not mark a web process", name)
+		}
+	}
+}

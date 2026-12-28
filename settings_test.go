@@ -134,7 +134,10 @@ func TestEnvironmentSwitchAndDefaults(t *testing.T) {
 func TestForcedOnAsksSettingsAndIgnoresTheAnswer(t *testing.T) {
 	f := newFake(t)
 	f.settings = `{"errors":"off","check_after":60}`
-	c := configure(t, f, func(o *Options) { o.Role = "worker"; o.settingsFirst = 100 * time.Millisecond })
+	c := configure(t, f, func(o *Options) {
+		o.Role = "worker"
+		o.settingsFirst, o.identityAfter = 100*time.Millisecond, time.Nanosecond
+	})
 	Notify(errors.New("queued before the answer"), nil)
 	waitFor(t, "the first settings check", func() bool {
 		f.mu.Lock()

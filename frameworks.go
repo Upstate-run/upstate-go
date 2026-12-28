@@ -35,6 +35,13 @@ func (i RequestInfo) view() *requestView {
 	return &requestView{method: i.Method, pattern: i.Route, userAgent: i.UserAgent, requestID: i.RequestID}
 }
 
+// served marks this process as a web process, as Middleware does, when info names a request.
+func (i RequestInfo) served() {
+	if i.view() != nil {
+		markServed()
+	}
+}
+
 // NotifyRequest reports a handled error with the request described by info, like Notify does
 // for a *http.Request. It returns at once and never panics. A nil error is ignored.
 //
@@ -44,6 +51,7 @@ func NotifyRequest(err error, info RequestInfo) {
 	if err == nil {
 		return
 	}
+	info.served()
 	c := current()
 	if !c.capturing() {
 		return
@@ -67,6 +75,7 @@ func NotifyRecovered(value any, info RequestInfo) {
 	if value == nil {
 		return
 	}
+	info.served()
 	c := current()
 	if !c.capturing() {
 		return

@@ -9,7 +9,7 @@ It is the Go counterpart of [`upstate-rails`](https://github.com/Upstate-run/ups
 ## Install
 
 ```sh
-go get github.com/Upstate-run/upstate-go@v0.1.3
+go get github.com/Upstate-run/upstate-go@v0.1.4
 ```
 
 ```go
@@ -60,6 +60,8 @@ A framework that does not record a net/http pattern, such as Laravel Go, reports
 - The error class (the Go type), the message with secrets masked, up to 40 stack frames (file relative to your module, line, function, and whether it is your code), and the time.
 - The route (the `ServeMux` pattern such as `/orders/{id}`; never the concrete path, so it is left out where the router records no pattern), the method, the status of a panic, a coarse user agent class (`browser`, `mobile`, `bot`, `api_client`) and the `X-Request-Id`.
 - The app version (the first set of `UPSTATE_REVISION`, `APP_VERSION`, `KAMAL_VERSION`, `REVISION`) and the container hostname.
+
+With every settings check, about every five minutes and even when error reporting is off, the package also sends the process type, the app version and when the process started. Upstate uses them to confirm a deploy. A process sends them once it has run for a minute, if it sets `Options.Role` or has served a request through `Middleware`.
 
 Never request bodies, headers, cookies, query strings, parameter values or local variables. Passwords, tokens, API keys, authorization values, email addresses, card numbers and long random strings are masked in messages. Add words with `Options.FilterKeys`.
 
